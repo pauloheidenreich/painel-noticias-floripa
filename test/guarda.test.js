@@ -47,3 +47,12 @@ test('publicação anterior com mais de 2 h: publica mesmo degradado (não trava
 test('PAINEL_IGNORAR_GUARDA=1 desliga', () => {
   assert.strictEqual(verificarColeta({ relatorio: ok, total: 26, anterior: ant(), fontes, agora, env: { PAINEL_IGNORAR_GUARDA: '1' } }), null);
 });
+
+test('fim de semana tolera queda até 50% (horário de Brasília)', () => {
+  const { verificarColeta } = require('../src/guarda.js');
+  const base = { noticias: Array(156).fill({}), relatorio: [] };
+  const v = (iso, total) => verificarColeta({ relatorio: [], total, anterior: { ...base, geradoEm: iso }, fontes: [], agora: new Date(iso), env: {} });
+  assert.equal(v('2026-11-01T13:00:00Z', 106), null); // domingo
+  assert.match(v('2026-11-01T13:00:00Z', 70), /mínimo 78/);
+  assert.match(v('2026-11-02T13:00:00Z', 106), /mínimo 110/); // segunda
+});

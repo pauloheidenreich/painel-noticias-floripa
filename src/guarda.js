@@ -7,6 +7,12 @@
 //    (a memória de entradas evita que os itens voltem como "novos" depois);
 //  - PAINEL_IGNORAR_GUARDA=1 desliga a guarda (execução manual).
 const MIN_PROPORCAO = 0.7;
+// Sábado e domingo (horário de Brasília) sai pouca notícia nova: tolera queda maior.
+const MIN_PROPORCAO_FDS = 0.5;
+function proporcaoMinima(agora) {
+  const dia = new Date(agora.getTime() - 3 * 3600e3).getUTCDay();
+  return (dia === 0 || dia === 6) ? MIN_PROPORCAO_FDS : MIN_PROPORCAO;
+}
 const MAX_ATRASO_MIN = 120;
 
 // Sem a publicação anterior não há memória de entradas: publicar assim recarimba tudo como "novo"
@@ -32,8 +38,9 @@ function verificarColeta({ relatorio, total, anterior, fontes, agora = new Date(
   const motivos = [];
   if (falhas.length) motivos.push(`${falhas.length} feed(s) falharam: ` + falhas.map((r) => `${r.fonte} (${r.erro})`).join('; '));
   const totalAnt = Array.isArray(anterior.noticias) ? anterior.noticias.length : 0;
-  if (totalAnt > 0 && total < MIN_PROPORCAO * totalAnt) motivos.push(`total caiu para ${total} (anterior ${totalAnt}; mínimo ${Math.ceil(MIN_PROPORCAO * totalAnt)})`);
+  const minProp = proporcaoMinima(agora);
+  if (totalAnt > 0 && total < minProp * totalAnt) motivos.push(`total caiu para ${total} (anterior ${totalAnt}; mínimo ${Math.ceil(minProp * totalAnt)})`);
   return motivos.length ? motivos.join(' · ') : null;
 }
 
-module.exports = { verificarAnterior, verificarColeta, MIN_PROPORCAO, MAX_ATRASO_MIN };
+module.exports = { verificarAnterior, verificarColeta, MIN_PROPORCAO, MIN_PROPORCAO_FDS, MAX_ATRASO_MIN, proporcaoMinima };
