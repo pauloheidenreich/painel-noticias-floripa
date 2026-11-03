@@ -46,15 +46,8 @@ function parseRss(xml) {
   return itens;
 }
 
-async function baixar(url) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 20000);
-  try {
-    const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: ctrl.signal, redirect: 'follow' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.text();
-  } finally { clearTimeout(t); }
-}
+const { baixarComTentativas } = require('./rede');
+const baixar = (url) => baixarComTentativas(url, { headers: { 'User-Agent': UA } });
 
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
