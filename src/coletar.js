@@ -90,6 +90,15 @@ function bairrosDe(texto) {
   return [...achados];
 }
 
+// Bloqueio esperado da guarda: não publica, mas encerra com sucesso (sem e-mail de falha do GitHub).
+// O workflow lê publicar=false e pula upload/deploy. PAINEL_GUARDA_FALHA=1 restaura o comportamento antigo (exit 1).
+function pularPublicacao(msg) {
+  console.log('::warning::' + msg);
+  if (process.env.PAINEL_GUARDA_FALHA === '1') { console.error(msg); process.exit(1); }
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'publicar=false\n');
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Publicação pulada\n\n' + msg + '\n');
+}
+
 async function main() {
   // dados abertos da Câmara (só com CMF_TOKEN): roda em paralelo com os feeds; nunca derruba a coleta
   const pCamara = buscarCamara({ log: console.log }).catch((e) => ({ itens: [], st: { ativo: true, erro: 'falha inesperada' } }));
@@ -207,7 +216,7 @@ async function main() {
   const geradoEm = new Date();
   // guarda: feed falhou ou total caiu demais → não publica (o site anterior continua no ar)
   const bloqueio = verificarColeta({ relatorio, total: noticias.length, anterior, fontes: FONTES, agora: geradoEm });
-  if (bloqueio) { console.error('Coleta degradada, publicação cancelada: ' + bloqueio); process.exit(1); }
+  if (bloqueio) { pularPublicacao('Coleta degradada, publicação cancelada: ' + bloqueio); return; }
   const novidades = comparar(anterior, noticias, geradoEm, jaVisto(memoria));
   const entradas = atualizarMemoria(memoria, noticias, geradoEm);
   const chavesNovas = new Set(novidades.novas.map((n) => n.link));
