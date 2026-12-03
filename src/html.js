@@ -4,6 +4,7 @@
 const { TEMAS } = require('./temas');
 const REGIOES = require('./regioes');
 const { decodificar: dec } = require('./entidades');
+const { naoProsa } = require('./lide');
 const { normalizar, termosDaBusca, textoPesquisavel, correspondeBusca, filtrarNoticias } = require('./busca');
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : 'sem data';
@@ -12,14 +13,18 @@ const ROTULOS = { 'Norte da Ilha': 'Norte', 'Sul da Ilha': 'Sul', 'Leste da Ilha
 
 exports.gerarHtml = ({ novidades, noticias, relatorio, geradoEm, total }) => {
   const ref = (n) => { const d = n.data && /T\d{2}:\d{2}/.test(n.data) ? n.data : (n.entrou_em || n.data); const t = d ? Date.parse(d) : NaN; return Number.isFinite(t) ? t : null; };
-  const ns = noticias.map((n) => ({
-    t: ref(n),
-    titulo: dec(n.titulo), fonte: dec(n.fonte), data: n.data || null, entrou_em: n.entrou_em || null,
-    link: n.link_original || n.link, gn: n.link_original && n.link !== n.link_original ? n.link : null,
-    bairros: n.bairros || [], temas: n.temas || [], ano: n.ano_do_ato || null,
-    lide: dec(n.lide || n.resumo) || (n.sem_ementa ? 'Ato da Câmara sem ementa disponível publicamente (site exige verificação).' : ''),
-    sem: !n.lide && !n.resumo && !!n.sem_ementa, nova: !!n.nova,
-  })).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const ns = noticias.map((n) => {
+    // lide vazio ou que ainda seja código não gera parágrafo; a ementa continua como reserva
+    const lideBruto = [n.lide, n.resumo].map((s) => dec(s)).find((t) => t.trim() && !naoProsa(t)) || '';
+    return {
+      t: ref(n),
+      titulo: dec(n.titulo), fonte: dec(n.fonte), data: n.data || null, entrou_em: n.entrou_em || null,
+      link: n.link_original || n.link, gn: n.link_original && n.link !== n.link_original ? n.link : null,
+      bairros: n.bairros || [], temas: n.temas || [], ano: n.ano_do_ato || null,
+      lide: lideBruto || (n.sem_ementa ? 'Ato da Câmara sem ementa disponível publicamente (site exige verificação).' : ''),
+      sem: !lideBruto && !!n.sem_ementa, nova: !!n.nova,
+    };
+  }).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const contTema = {}; for (const n of ns) for (const t of n.temas) contTema[t] = (contTema[t] || 0) + 1;
   const temas = TEMAS.filter((t) => contTema[t]).sort((a, b) => contTema[b] - contTema[a]);
   const dados = JSON.stringify({ gerado: geradoEm.toISOString(), regioes: REGIOES, rotulos: ROTULOS, temas, rotTema: { 'Controle Externo (TCE/MPSC/Justiça)': 'Controle Externo' }, noticias: ns }).replace(/</g, '\\u003c');
